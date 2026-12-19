@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121022">
+<title>Nidhi – My Money</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img class="brand" src="icon.svg" alt="Nidhi">
+  <button id="prev" aria-label="Previous month">‹</button>
+  <h1 id="month"></h1>
+  <button id="next" aria-label="Next month">›</button>
+  <button id="gear" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/></svg></button>
+</header>
+
+<main>
+  <section id="home">
+    <div class="card hero">
+      <svg class="art" viewBox="0 0 100 100" aria-hidden="true">
+        <ellipse class="shape" cx="38" cy="78" rx="26" ry="9"/><path class="shape" d="M12 66v12M64 66v12"/><ellipse class="shape" cx="38" cy="66" rx="26" ry="9"/>
+        <circle class="coin" cx="66" cy="34" r="20"/><text x="66" y="42">&#8377;</text>
+        <path class="spark" d="M24 18l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM88 62l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+      </svg>
+      <small data-t="savings"></small>
+      <strong id="savings"></strong>
+      <hr>
+      <small data-t="left"></small>
+      <b id="left"></b>
+      <small id="aside"></small>
+      <div class="pair">
+        <div><small data-t="income"></small><b id="inc"></b></div>
+        <div><small data-t="expense"></small><b id="exp"></b></div>
+      </div>
+    </div>
+    <div id="remind" class="card" hidden></div>
+    <form id="entry" class="card">
+      <div class="seg">
+        <label><input type="radio" name="type" value="exp" checked><span data-t="expense"></span></label>
+        <label><input type="radio" name="type" value="inc"><span data-t="income"></span></label>
+      </div>
+      <input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required data-p="amount">
+      <div class="seg" id="modes"></div>
+      <select name="who" aria-label="For whom"></select>
+      <select name="cat"></select>
+      <select name="work" aria-label="Income for"></select>
+      <input name="note" maxlength="60" data-p="note">
+      <div class="datebtn"><button type="button" data-label="date"></button><input name="date" type="hidden"><div class="calgrid" hidden></div></div>
+      <select name="repeat" id="repeatrow" aria-label="Repeat"><option value="0">Does not repeat</option><option value="1">Repeats every month</option><option value="2">Repeats every 2 months</option><option value="6">Repeats every 6 months</option><option value="12">Repeats every year</option></select>
+      <button class="primary" id="submit"></button>
+      <button type="button" id="cancel" data-t="cancel" hidden></button>
+    </form>
+    <div class="card"><h2 data-t="overview"></h2>
+      <div class="overview"><div class="donut"><div id="hpie" class="pie" role="img" aria-label="Spending this month by category"></div><div class="hole"><b id="htotal"></b><small>This month</small></div></div><div id="hcats"></div></div>
+    </div>
+    <h2 class="title" data-t="recent"></h2>
+    <div id="list"></div>
+  </section>
+
+  <section id="insights" hidden>
+    <div class="card spendcard">
+      <div class="shead"><div><small>Total spending</small><strong id="pspent"></strong></div><div id="pring"><span><b id="ppct"></b><small>saved</small></span></div></div>
+      <div id="ptotal"></div><b id="psave"></b>
+      <div class="topbox"><span id="topicon"></span><div><small data-t="most"></small><strong id="top"></strong></div></div>
+      <p id="compare"></p></div>
+    <div id="period">
+      <button type="button" data-span="1" data-t="one"></button>
+      <button type="button" data-span="3" data-t="threeb"></button>
+      <button type="button" data-span="6" data-t="sixb"></button>
+      <button type="button" data-span="12" data-t="yearb"></button>
+    </div>
+    <div class="card"><h2 id="charttitle"></h2><div id="chart"></div>
+      <p class="legend"><i class="good"></i><span data-t="income"></span> <i class="bad"></i><span data-t="expense"></span></p></div>
+    <div class="card"><h2 data-t="bycat"></h2><div class="donut big"><div id="pie" class="pie" role="img" aria-label="Spending by category pie chart"></div><div class="hole"><b></b><small></small></div></div><div id="cats" class="catlist"></div></div>
+    <div class="card"><h2>Spent for whom</h2><div class="donut big"><div id="whopie" class="pie" role="img" aria-label="Spending by person pie chart"></div><div class="hole"><b></b><small></small></div></div><div id="whocats" class="catlist"></div></div>
+    <div class="card"><h2 data-t="byinc"></h2><div class="donut big"><div id="incpie" class="pie" role="img" aria-label="Income by source pie chart"></div><div class="hole"><b></b><small></small></div></div><div id="inccats" class="catlist"></div></div>
+  </section>
+
+  <section id="account" hidden>
+    <div class="card savecard">
+      <svg class="art" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="coin" cx="52" cy="16" r="9"/>
+        <path class="shape" d="M22 52c0-13 14-22 30-22 8 0 15 2 20 6l10-5-2 14c3 3 5 6 6 9h6v14h-8c-3 4-6 7-10 9v9H62v-6H46v6H34v-10c-8-5-12-14-12-24z"/>
+        <path class="line" d="M43 39h18M22 52c-8 0-10-10-3-11"/><circle class="eye" cx="72" cy="50" r="3"/>
+      </svg>
+      <small data-t="monthsave"></small><strong id="msave"></strong>
+      <label><small data-t="pct"></small><input id="pct" type="number" inputmode="numeric" min="0" max="100" step="1"></label>
+      <div class="row"><span data-t="allsave"></span><b id="asave" class="good"></b></div>
+    <div class="card totalcard">
+      <svg class="art" viewBox="0 0 100 100" aria-hidden="true">
+        <path class="shape" d="M18 34l52-20 8 20z"/><rect class="shape" x="12" y="34" width="76" height="52" rx="10"/>
+        <path class="shape" d="M62 50h28v22H62a11 11 0 0 1 0-22z"/><circle class="coin" cx="66" cy="61" r="5"/>
+      </svg>
+      <small id="limitlabel"></small><strong id="limitleft"></strong><small id="limitinfo"></small>
+      <div class="bar" id="limitbar"><i></i></div>
+    </div>
+    </div>
+    <div id="accounts"></div>
+  </section>
+
+  <section id="debts" hidden>
+    <div class="card" id="dsum"></div>
+    <form id="debt" class="card">
+      <div class="seg">
+        <label><input type="radio" name="kind" value="get" checked><span data-t="toget"></span></label>
+        <label><input type="radio" name="kind" value="give"><span data-t="togive"></span></label>
+      </div>
+      <input name="name" maxlength="40" required data-p="person">
+      <input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required data-p="amount">
+      <select name="mode" aria-label="Account"></select>
+      <div class="datebtn"><button type="button" data-label="date"></button><input name="date" type="hidden"><div class="calgrid" hidden></div></div>
+      <div class="datebtn"><button type="button" data-label="due"></button><input name="due" type="hidden"><div class="calgrid" hidden></div></div>
+      <input name="note" maxlength="60" data-p="note">
+      <button class="primary" data-t="add"></button>
+    </form>
+    <div id="dlist"></div>
+  </section>
+
+  <section id="bucket" hidden>
+    <div class="card wishcard">
+      <svg class="art" viewBox="0 0 100 100" aria-hidden="true">
+        <path class="jar" d="M24 38h52l-7 50a6 6 0 0 1-6 5H37a6 6 0 0 1-6-5z"/>
+        <path class="handle" d="M30 38a20 22 0 0 1 40 0"/>
+        <circle class="coin" cx="42" cy="66" r="9"/><circle class="coin" cx="60" cy="72" r="9"/><circle class="coin" cx="55" cy="54" r="9"/>
+        <path class="spark" d="M82 8l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM14 14l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+      </svg>
+      <small data-t="free"></small>
+      <strong id="free"></strong>
+      <small id="wishnote"></small>
+    </div>
+    <form id="goal" class="card">
+      <h2 data-t="newgoal"></h2>
+      <input name="name" maxlength="40" required data-p="goalname">
+      <input name="cost" type="number" inputmode="decimal" min="1" required data-p="cost">
+      <div class="datebtn"><button type="button" data-label="by"></button><input name="by" type="hidden"><div class="calgrid months" hidden></div></div>
+      <button class="primary" data-t="add"></button>
+    </form>
+    <div id="goals"></div>
+  </section>
+  <section id="settings" hidden>
+    <h2 class="title">Settings</h2>
+    <div class="card">
+      <label class="switchrow"><span>Dark theme</span><input id="theme" type="checkbox" role="switch"></label>
+    </div>
+    <div class="card"><button type="button" id="manage-toggle" data-t="manage"></button><button type="button" id="acc-toggle">Accounts</button></div>
+    <div id="manage" hidden></div>
+    <div class="card">
+      <h2 data-t="backup"></h2>
+      <p data-t="backupnote"></p>
+      <button id="export" data-t="save"></button>
+      <label class="file"><span data-t="restore"></span><input id="import" type="file" accept=".json" hidden></label>
+      <button type="button" id="reset">Reset all amounts</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="home" aria-label="Home" title="Home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"/><path class="solid" d="M12 2.5L2 11.4h3V21h5v-6h4v6h5v-9.6h3z"/></svg><span>Home</span></button>
+  <button data-tab="insights" aria-label="Insights" title="Insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9zM15 3.5V9h5.5A9 9 0 0 0 15 3.5"/><path class="solid" d="M11 3a9 9 0 1 0 10 10H11zM14 2v8h8a8 8 0 0 0-8-8z"/></svg><span>Stats</span></button>
+  <button data-tab="account" aria-label="Account" title="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3M16 14h1"/><path class="solid" d="M5 4h12v3h1a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM5 6v1h10V6zM15 14a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 1 0-3.4 0z"/></svg><span>Cards</span></button>
+  <button data-tab="debts" aria-label="Dues" title="Dues"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/><path class="solid" d="M15 2l7 6-7 6v-4H3V6h12zM9 10l-7 6 7 6v-4h12v-4H9z"/></svg><span>Dues</span></button>
+  <button data-tab="bucket" aria-label="Bucket list" title="Bucket list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M5 9l2 12h10l2-12M7 9a5 6 0 0 1 10 0M9 15l2.2 2.2L15.5 13"/><path class="solid" d="M12 2a5.5 6 0 0 1 5.5 6H21v2h-1.2l-2 11H6.2l-2-11H3V8h3.5A5.5 6 0 0 1 12 2zM12 4a3.5 4 0 0 0-3.5 4h7A3.5 4 0 0 0 12 4z"/></svg><span>Wishes</span></button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
