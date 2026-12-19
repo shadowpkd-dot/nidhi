@@ -303,3 +303,68 @@ html{overflow-y:scroll}
 #accounts .addmoney button.plus::after{transform:rotate(90deg)}
 /* "Edit" sits centred under the plus box */
 #accounts .addmoney button.fix{align-self:flex-end;width:46px;padding:0;text-align:center}
+/* the circle behind each account badge gently breathes */
+@keyframes breathe{0%,100%{scale:1}50%{scale:1.07}}
+#accounts .card::before{animation:breathe 4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){#accounts .card::before{animation:none}}
+/* the wallet floats gently up and down */
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -7px}}
+.totalcard .art{animation:float 3s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.totalcard .art{animation:none}}
+.hero .art .stem{fill:none;stroke:#8ff0bd;stroke-width:3;stroke-linecap:round}
+.hero .art .leaf{fill:#3ecf8e;stroke:#b9f7d6;stroke-width:1.5;stroke-linejoin:round}
+.hero>.art{width:118px;height:118px;top:10px}
+.hero>.art{top:72px}
+.hero>.art{width:150px;height:150px;top:46px;right:8px}
+.hero .art .crown{fill:#2fb877;stroke:#b9f7d6;stroke-width:1.8;stroke-linejoin:round}
+.hero .art .trunk{fill:#a8703d;stroke:#e3bd93;stroke-width:1.2;stroke-linejoin:round}
+.hero .art .ground{fill:rgba(255,255,255,.18)}
+.hero .art .bough,.hero .art .twig{fill:none;stroke:#c98f57;stroke-linecap:round}
+.hero .art .bough{stroke-width:7}
+.hero .art .twig{stroke-width:3.5}
+.hero .art .leafw{fill:#fff}
+.hero .art .bw{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round}
+/* tree colours: green leaves, brown wood */
+.hero .art .leafw{fill:#3ecf8e;stroke:#b9f7d6;stroke-width:.7}
+.hero .art .bw{stroke:#c98f57}
+.hero .art .trunk{fill:#c98f57;stroke:#e3bd93;stroke-width:.8}
+.hero .art .ground{fill:#c98f57}
+/* a breeze: the branches sway from the fork */
+.hero .art{overflow:visible}
+.hero .art .sway{transform-origin:50px 66px;animation:sway 3.2s ease-in-out infinite}
+@keyframes sway{0%,100%{rotate:0deg}30%{rotate:4deg}55%{rotate:-1deg}75%{rotate:2.5deg}}
+@media (prefers-reduced-motion:reduce){.hero .art .sway{animation:none}}
+/* loose leaves float away on the breeze */
+.hero .art .drift{fill:#3ecf8e;stroke:#b9f7d6;stroke-width:.6;opacity:0;animation:drift 6s linear infinite}
+.hero .art .d2{animation-delay:1.2s}
+.hero .art .d3{animation-delay:2.4s}
+.hero .art .d4{animation-delay:3.6s}
+.hero .art .d5{animation-delay:4.8s}
+@keyframes drift{0%{translate:0 0;rotate:0deg;opacity:0}10%{opacity:1}35%{translate:10px 10px;rotate:110deg}65%{translate:4px 26px;rotate:200deg}85%{opacity:1}100%{translate:18px 44px;rotate:320deg;opacity:0}}
+@media (prefers-reduced-motion:reduce){.hero .art .drift{animation:none}}
+.hero .art .coin{stroke-width:1.8}
+.savecard>.art{overflow:visible}
+.totalcard .art{overflow:visible}
+/* the coin moves on its own: it drops into the slot, again and again */
+.savecard>.art{overflow:visible}
+.savecard>.art .coin{animation:coindrop 2.2s ease-in infinite}
+@keyframes coindrop{0%{translate:0 -12px;opacity:0}20%{opacity:1}65%{translate:0 14px;opacity:1}80%,100%{translate:0 23px;opacity:0}}
+@media (prefers-reduced-motion:reduce){.savecard>.art .coin{animation:none}}
+/* wish bucket: coins drop in one by one while the sparkles twinkle */
+.wishcard .art{overflow:visible}
+.wishcard .art .coin{animation:fill 4s ease-in infinite backwards}
+.wishcard .art .coin:nth-of-type(2){animation-delay:.5s}
+.wishcard .art .coin:nth-of-type(3){animation-delay:1s}
+@keyframes fill{0%{translate:0 -64px;opacity:0}8%{opacity:1}22%{translate:0 0}27%{translate:0 -6px}32%{translate:0 0}78%{opacity:1}88%,100%{translate:0 0;opacity:0}}
+.wishcard .art .spark{animation:twinkle 1.6s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.wishcard .art .coin,.wishcard .art .spark{animation:none}}
+/* wind from the right: the tree leans left and leaves land on the left side */
+@keyframes sway{0%,100%{rotate:0deg}30%{rotate:-4deg}55%{rotate:1deg}75%{rotate:-2.5deg}}
+.hero .art .d1{--x:-30px;--y:56px}
+.hero .art .d2{--x:-44px;--y:42px}
+.hero .art .d3{--x:-66px;--y:48px}
+.hero .art .d4{--x:-34px;--y:34px}
+.hero .art .d5{--x:-62px;--y:70px}
+@keyframes drift{0%{translate:0 0;rotate:0deg;opacity:0}10%{opacity:1}30%{translate:calc(var(--x)*.4) calc(var(--y)*.2);rotate:-110deg}55%{translate:calc(var(--x)*.55) calc(var(--y)*.6);rotate:-190deg}80%{translate:var(--x) var(--y);rotate:-270deg;opacity:1}100%{translate:var(--x) var(--y);rotate:-270deg;opacity:0}}
+.hero .art .leafw,.hero .art .drift{fill:#fff;stroke:#d9d1ff}

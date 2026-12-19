@@ -62,7 +62,7 @@ function openingField(mode) {
   const input = el('input', { type: 'number', inputMode: 'decimal', min: '0', step: '0.01', placeholder: t('amount'), value: adding ? '' : have || '' });
   const save = () => {
     const v = Number(input.value);
-    if (input.value === '' || !(v >= 0) || (adding && !v)) return;
+    if (!(v >= 0) || (adding && !v)) return; // clearing the box while editing means 0
     fixing.delete(mode);
     data.opening = { ...data.opening, [mode]: adding ? Math.round((have + v) * 100) / 100 : v };
     commit();
