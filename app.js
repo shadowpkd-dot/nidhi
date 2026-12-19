@@ -55,6 +55,26 @@ const t = k => T[data.lang][k];
 const catName = (type, id) => nameOf(type, id);
 const sum = (list, type) => list.filter(x => x.type === type).reduce((a, x) => a + x.amount, 0);
 const inMonth = m => data.tx.filter(x => x.date.startsWith(m));
+// first the amount already in the account; after that, "Add money" tops it up
+const fixing = new Set();
+function openingField(mode) {
+  const have = data.opening?.[mode] || 0, adding = have > 0 && !fixing.has(mode);
+  const input = el('input', { type: 'number', inputMode: 'decimal', min: '0', step: '0.01', placeholder: t('amount'), value: adding ? '' : have || '' });
+  const save = () => {
+    const v = Number(input.value);
+    if (input.value === '' || !(v >= 0) || (adding && !v)) return;
+    fixing.delete(mode);
+    data.opening = { ...data.opening, [mode]: adding ? Math.round((have + v) * 100) / 100 : v };
+    commit();
+  };
+  input.onkeydown = e => { if (e.key === 'Enter') save(); };
+  if (!adding) input.onchange = save;
+  if (!adding) return el('label', {}, el('small', { textContent: t('opening') }), input);
+  return el('div', { className: 'addmoney' },
+    el('small', { textContent: 'Add money' }),
+    el('div', {}, input, el('button', { type: 'button', className: 'plus', textContent: '+', title: 'Add money', ariaLabel: 'Add money', onclick: save })),
+    el('button', { type: 'button', className: 'fix', textContent: 'Edit', onclick: () => { fixing.add(mode); render(); } }));
+}
 const openingTotal = () => Object.values(data.opening || {}).reduce((a, v) => a + v, 0);
 const available = () => openingTotal() + sum(data.tx, 'inc') - sum(data.tx, 'exp') - data.goals.reduce((a, g) => a + g.saved, 0);
 
@@ -384,11 +404,7 @@ function render() {
     const card = el('div', { className: 'card' },
       el('small', {}, ...(logoOf(mode) ? [el('img', { className: 'logo', src: logoOf(mode), alt: '' }), ' '] : []), name + ' · ' + t('balance')),
       el('strong', { textContent: money(balanceOf(mode)) }),
-      el('label', {}, el('small', { textContent: t('opening') }), el('input', { type: 'number', inputMode: 'decimal', min: '0', step: '0.01', placeholder: t('amount'), value: data.opening?.[mode] || '', onchange: e => {
-        const v = Number(e.target.value);
-        if (v >= 0) data.opening = { ...data.opening, [mode]: v };
-        commit();
-      } })),
+      openingField(mode),
       el('small', { textContent: monthName(month, 'long') }),
       el('div', { className: 'flows' }, ...['inc', 'exp'].map(k => el('div', {}, el('small', { textContent: t(k === 'inc' ? 'income' : 'expense') }), el('b', { textContent: money(sum(now, k)) })))));
     card.dataset.art = logoOf(mode) || (mode === 'cash' ? 'cash' : 'other');

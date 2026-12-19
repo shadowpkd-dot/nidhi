@@ -287,3 +287,19 @@ body:has(#nl-badge-frame) nav{bottom:calc(72px + env(safe-area-inset-bottom))}
 body:has(#nl-badge-frame) main{padding-bottom:180px}
 /* keep the scrollbar on every page so the centred menu never shifts */
 html{overflow-y:scroll}
+#accounts .addmoney{display:flex;flex-direction:column;gap:6px}
+#accounts .addmoney>div{display:flex;gap:8px}
+#accounts .addmoney input{flex:1;min-width:0}
+#accounts .addmoney button{width:auto;background:#fff;color:#3f27a8;font-weight:700;border-color:transparent;padding:10px 18px}
+#accounts .addmoney button.fix{align-self:flex-end;background:none;color:#d9d1ff;font-weight:400;font-size:12px;padding:0;text-decoration:underline}
+#accounts .addmoney button.plus{flex:none;width:46px;padding:0;font-size:26px;line-height:1}
+#accounts .addmoney button.plus{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;font-weight:400}
+#accounts .addmoney button.plus{display:flex;align-items:center;justify-content:center;align-self:stretch}
+/* the + glyph sits low in its line box; nudge it to the visual centre */
+#accounts .addmoney button.plus{padding:0 0 5px}
+/* draw the plus with two bars so it is exactly centred whatever the font */
+#accounts .addmoney button.plus{position:relative;font-size:0;padding:0}
+#accounts .addmoney button.plus::before,#accounts .addmoney button.plus::after{content:"";position:absolute;left:calc(50% - 8px);top:calc(50% - 1px);width:16px;height:2px;border-radius:2px;background:#fff}
+#accounts .addmoney button.plus::after{transform:rotate(90deg)}
+/* "Edit" sits centred under the plus box */
+#accounts .addmoney button.fix{align-self:flex-end;width:46px;padding:0;text-align:center}
