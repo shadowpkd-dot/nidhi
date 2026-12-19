@@ -179,7 +179,8 @@ function pickerCells(input) {
 function dateButtons() {
   document.querySelectorAll('.datebtn').forEach(box => {
     const [button, input, grid] = box.children;
-    button.textContent = t(button.dataset.label) + (input.value ? ': ' + (input.name === 'by' ? monthName(input.value, 'long') : input.value.split('-').reverse().join('-')) : '');
+    const shown = !input.value ? '' : input.name === 'by' ? monthName(input.value, 'long') : input.value === today() ? 'Today' : input.value.split('-').reverse().join('-');
+    button.textContent = input.name === 'date' && shown ? shown : t(button.dataset.label) + (shown ? ': ' + shown : '');
     const open = picking?.input === input;
     grid.hidden = !open;
     button.setAttribute('aria-expanded', open);

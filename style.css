@@ -368,3 +368,21 @@ html{overflow-y:scroll}
 .hero .art .d5{--x:-62px;--y:70px}
 @keyframes drift{0%{translate:0 0;rotate:0deg;opacity:0}10%{opacity:1}30%{translate:calc(var(--x)*.4) calc(var(--y)*.2);rotate:-110deg}55%{translate:calc(var(--x)*.55) calc(var(--y)*.6);rotate:-190deg}80%{translate:var(--x) var(--y);rotate:-270deg;opacity:1}100%{translate:var(--x) var(--y);rotate:-270deg;opacity:0}}
 .hero .art .leafw,.hero .art .drift{fill:#fff;stroke:#d9d1ff}
+/* light theme: the same depth as dark, in soft lavender */
+:root[data-theme=light]{--bg:#eeeafc;--card:#fff;--line:#ddd5f8;--text:#1e1545;--dim:#6b6394;--field:#f6f3ff}
+:root[data-theme=light] body{background:radial-gradient(620px 420px at 100% 0,#dccfff,transparent 70%),radial-gradient(520px 460px at 0 55%,#ffdcec,transparent 70%),#eeeafc fixed}
+:root[data-theme=light] .card{box-shadow:0 10px 26px rgba(88,56,190,.16)}
+:root[data-theme=light] .card:not(.hero,.spendcard,.wishcard,.savecard,.totalcard,#accounts .card,#goals .card){background:linear-gradient(180deg,#fff,#fbf9ff);border:1px solid #e4dcfb}
+:root[data-theme=light] :is(.hero,.card.spendcard,#accounts .card,.wishcard,.savecard,#goals .card){box-shadow:0 16px 30px rgba(88,56,190,.34)}
+:root[data-theme=light] main :is(input,select,button):not(.primary,#accounts *,.hero *,.savecard *,#goals *,#dsum *,.seg input,.switchrow input){background-color:var(--field)}
+:root[data-theme=light] .seg span{background:var(--field)}
+:root[data-theme=light] .seg input:checked+span{background:var(--grad);box-shadow:0 6px 14px rgba(88,56,190,.32)}
+:root[data-theme=light] .seg input[value=exp]:checked+span{background:linear-gradient(135deg,#d0488c,#8f2a78);box-shadow:0 6px 14px rgba(176,56,128,.32)}
+:root[data-theme=light] .primary{box-shadow:0 8px 18px rgba(88,56,190,.35)}
+:root[data-theme=light] header button{background:#fff;box-shadow:0 4px 12px rgba(88,56,190,.16)}
+:root[data-theme=light] h1{color:#35208c}
+:root[data-theme=light] :is(#period button[aria-pressed=true]){background:var(--grad);color:#fff}
+:root[data-theme=light] .bar{background:#e7e1fb}
+:root[data-theme=light] .totalcard>.bar{background:#e7e1fb}
+:root[data-theme=light] nav{box-shadow:0 12px 30px rgba(88,56,190,.28)}
+:root[data-theme=light] body{min-height:100vh;background-attachment:fixed}
