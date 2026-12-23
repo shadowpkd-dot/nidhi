@@ -4,7 +4,7 @@ const T = {
   en: { wholemonth:'Show whole month', clear:'Clear date',date:'Date', dueshort:'Due', dayadd:'Add for this day',debts:'Dues', toget:'To receive', togive:'To pay', person:'Person’s name', due:'Due date (optional)', settle:'Settled', settled:'Settled ✓',account:'Account', balance:'Balance',savings:'Total balance', overview:'Spending overview', recent:'Transactions',saved:'Savings',one:'1 month', threeb:'3 months', sixb:'6 months', yearb:'1 year', three:'Last 3 months', year:'Last 1 year',calendar:'Calendar',cash:'Cash', bank1:'PNB', bank2:'SBI',source:'Received from where?', left:'Left to spend this month', aside:'Set aside for savings', monthsave:'Savings set aside this month', pct:'Save % of monthly income', allsave:'Set aside in all months', income:'Income', expense:'Expense', amount:'Amount', note:'Note (optional)', add:'Add', apply:'Apply', manage:'Categories', lcat:'Expense categories', lwho:'For whom', linc:'Income sources', lwork:'Work types', remind:'Bill reminders', paid:'Paid', stoprepeat:'Stop reminding about this?', opening:'Amount you already have', edit:'Edit', update:'Update', cancel:'Cancel',
     home:'Home', insights:'Insights', bucket:'Bucket list', most:'You spend the most on', bycat:'Spending by category', byinc:'Income by source', six:'Last 6 months',
     free:'Available for your wishes', newgoal:'New wish', goalname:'What do you wish for?', cost:'How much it costs', by:'By when (optional)',
-    put:'Put', done:'Fulfilled ✓', finish:'Mark as fulfilled', permonth:'month', none:'Nothing yet', more:'{x} more spent than the period before', less:'{x} less spent than the period before',
+    put:'Put', pickacc:'Cash or bank…', otheracc:'Other…', done:'Fulfilled ✓', finish:'Mark as fulfilled', permonth:'month', none:'Nothing yet', more:'{x} more spent than the period before', less:'{x} less spent than the period before',
     backup:'Backup', backupnote:'Data stays on this phone only. Back it up now and then.', save:'Save backup', restore:'Restore', del:'Delete this?', replace:'Replace current data with the backup?', badfile:'This file is not valid', short:'Not that much is available' }
 };
 const CATS = {
@@ -36,7 +36,9 @@ const valid = d => d && Array.isArray(d.tx) && Array.isArray(d.goals) &&
 let data = { tx: [], goals: [], debts: [], repeats: [], lang: 'en' };
 const accName = id => nameOf('acc', id);
 // known banks get their icon from the account name, so a newly added bank shows it too
-const BANK_LOGOS = [[/\bpnb\b|punjab national/i, 'pnb.svg'], [/\bsbi\b|state bank/i, 'sbi.svg'], [/hdfc/i, 'bank-hdfc.svg'], [/icici/i, 'bank-icici.png'], [/\baxis\b/i, 'bank-axis.svg'], [/south indian|\bsib\b/i, 'bank-sib.svg'], [/canara/i, 'bank-canara.svg'], [/baroda|\bbob\b/i, 'bank-bob.svg'], [/kotak/i, 'bank-kotak.svg'], [/federal/i, 'bank-federal.svg']];
+const BANK_LOGOS = [[/\bpnb\b|punjab national/i, 'pnb.svg'], [/\bsbi\b|state bank/i, 'sbi.svg'], [/hdfc/i, 'bank-hdfc.svg'], [/icici/i, 'bank-icici.png'], [/\baxis\b/i, 'bank-axis.svg'], [/south indian|\bsib\b/i, 'bank-sib.svg'], [/canara/i, 'bank-canara.svg'], [/baroda|\bbob\b/i, 'bank-bob.svg'], [/kotak/i, 'bank-kotak.svg'], [/federal/i, 'bank-federal.svg'], [/\bcash\b/i, 'bank-cash.svg']];
+const BANK_NAMES = ['SBI', 'PNB', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Bank', 'Canara Bank', 'Bank of Baroda', 'South Indian Bank', 'Federal Bank'];
+const PLUS_STYLE = 'font-size:20px;font-weight:700;line-height:1;width:34px;height:35px;padding:0;flex:none';
 const logoOf = id => BANK_LOGOS.find(([name]) => name.test(accName(id)))?.[1] || '';
 const upgrade = d => { d.lang = 'en'; d.debts = d.debts || []; d.repeats = d.repeats || [];d.tx.forEach(x => { if (x.mode === 'online') x.mode = 'bank1'; }); return d; };
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (valid(d)) data = upgrade(d); } catch {}
@@ -284,10 +286,56 @@ function listEditor(kind, title) {
     } });
     input.setAttribute('aria-label', title);
     const del = el('button', { type: 'button', textContent: '✕', disabled: shown.length < 2, onclick: () => { if (confirm(t('del'))) changeList(kind, list => list.find(x => x.id === i.id).off = true); } });
-    return el('div', { className: 'row' }, input, del);
+    const row = el('div', { className: 'row' }, input, del);
+    row.dataset.id = i.id;
+    if (kind === 'acc' && shown.length > 1) {
+      // drag the handle up or down to reorder; the order is saved when you let go
+      const grip = el('button', { type: 'button', className: 'grip', textContent: '⠿', ariaLabel: 'Reorder', title: 'Drag to reorder',
+        style: 'width:26px;flex:none;padding:0;border:0;background:none;color:inherit;opacity:.7;font-size:20px;cursor:grab;touch-action:none' });
+      const rowsOf = () => [...row.parentElement.children].filter(c => c.dataset.id);
+      let startY = 0;
+      grip.onpointerdown = e => {
+        e.preventDefault(); grip.setPointerCapture(e.pointerId);
+        startY = e.clientY; row.dataset.drag = '1';
+        row.style.cssText += ';position:relative;z-index:5;opacity:.75;transform:scale(1.02)';
+      };
+      // the row follows the finger; nothing is moved in the page until you let go
+      grip.onpointermove = e => { if (row.dataset.drag) row.style.transform = `translateY(${e.clientY - startY}px) scale(1.02)`; };
+      const drop = e => {
+        if (!row.dataset.drag) return;
+        delete row.dataset.drag;
+        const mid = row.getBoundingClientRect().top + row.offsetHeight / 2;
+        row.style.position = row.style.zIndex = row.style.opacity = row.style.transform = '';
+        const others = rowsOf().filter(r => r !== row);
+        const at = others.filter(r => r.getBoundingClientRect().top + r.offsetHeight / 2 < mid).length;
+        const ids = others.map(r => r.dataset.id);
+        ids.splice(at, 0, i.id);
+        if (e.type === 'pointercancel' || ids.join() === shown.map(x => x.id).join()) return;
+        changeList(kind, list => {
+          const byId = new Map(list.map(x => [x.id, x]));
+          list.map((x, idx) => ids.includes(x.id) ? idx : -1).filter(idx => idx >= 0).forEach((idx, k) => { list[idx] = byId.get(ids[k]); });
+        });
+      };
+      grip.onpointerup = drop; grip.onpointercancel = drop;
+      row.prepend(grip);
+    }
+    return row;
   });
   const fresh = el('input', { placeholder: t('add'), maxLength: 30 });
   fresh.dataset.kind = kind;
+  if (kind === 'acc') {
+    // accounts are picked from a list (Cash + known banks); "Other" lets you type any name
+    const taken = new Set(shown.map(i => i.name.toLowerCase()));
+    const names = ['Cash', ...BANK_NAMES].filter(n => !taken.has(n.toLowerCase()));
+    const pick = el('select', { ariaLabel: title }, el('option', { value: '', textContent: t('pickacc') }),
+      ...names.map(n => el('option', { value: n, textContent: n })), el('option', { value: '__other', textContent: t('otheracc') }));
+    const otherRow = el('div', { className: 'row' }, fresh);
+    otherRow.hidden = true;
+    pick.onchange = () => { otherRow.hidden = pick.value !== '__other'; if (!otherRow.hidden) fresh.focus(); };
+    const addAcc = () => { const v = pick.value === '__other' ? fresh.value : pick.value; if (v) addItem(kind, v); };
+    fresh.onkeydown = e => { if (e.key === 'Enter') addAcc(); };
+    return [el('h2', { textContent: title }), ...rows, el('div', { className: 'row' }, pick, el('button', { type: 'button', textContent: '+', ariaLabel: t('add'), title: t('add'), style: PLUS_STYLE, onclick: addAcc })), otherRow];
+  }
   const add = () => addItem(kind, fresh.value);
   fresh.onkeydown = e => { if (e.key === 'Enter') add(); };
   return [el('h2', { textContent: title }), ...rows, el('div', { className: 'row' }, fresh, el('button', { type: 'button', textContent: t('add'), onclick: add }))];
@@ -466,7 +514,6 @@ function render() {
     const [y, m] = g.by.split('-').map(Number), now = today();
     const months = g.by ? Math.max(1, (y - now.slice(0, 4)) * 12 + (m - now.slice(5, 7)) + 1) : 0;
     const info = money(g.saved) + ' / ' + money(g.cost) + (months && rest && !g.done ? ' · ' + money(Math.ceil(rest / months)) + ' / ' + t('permonth') : '');
-    const plusStyle = 'font-size:20px;font-weight:700;line-height:1;width:34px;height:35px;padding:0;flex:none';
     const remove = el('button', { textContent: '✕', onclick: () => { if (confirm(t('del'))) { data.goals.splice(data.goals.indexOf(g), 1); commit(); } } });
     const card = el('div', { className: 'card' },
       el('div', { className: 'row' }, el('span', {}, el('h2', { textContent: g.name }), el('small', { textContent: info })), remove),
@@ -474,7 +521,7 @@ function render() {
     if (g.done) card.append(el('b', { className: 'good', textContent: t('done') }));
     else if (rest) {
       const input = el('input', { type: 'number', inputMode: 'decimal', min: '1', placeholder: t('amount') });
-      card.append(el('div', { className: 'row' }, input, el('button', { textContent: '+', ariaLabel: t('put'), title: t('put'), style: plusStyle, onclick: () => {
+      card.append(el('div', { className: 'row' }, input, el('button', { textContent: '+', ariaLabel: t('put'), title: t('put'), style: PLUS_STYLE, onclick: () => {
         const v = Math.min(Number(input.value), rest);
         if (!(v > 0)) return;
         if (v > available()) return alert(t('short'));
