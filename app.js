@@ -37,7 +37,7 @@ let data = { tx: [], goals: [], debts: [], repeats: [], lang: 'en' };
 const accName = id => nameOf('acc', id);
 // known banks get their icon from the account name, so a newly added bank shows it too
 const BANK_LOGOS = [[/\bpnb\b|punjab national/i, 'pnb.svg'], [/\bsbi\b|state bank/i, 'sbi.svg'], [/hdfc/i, 'bank-hdfc.svg'], [/icici/i, 'bank-icici.png'], [/\baxis\b/i, 'bank-axis.svg'], [/south indian|\bsib\b/i, 'bank-sib.svg'], [/canara/i, 'bank-canara.svg'], [/baroda|\bbob\b/i, 'bank-bob.svg'], [/kotak/i, 'bank-kotak.svg'], [/federal/i, 'bank-federal.svg'], [/\bcash\b/i, 'bank-cash.svg']];
-const BANK_NAMES = ['SBI', 'PNB', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Bank', 'Canara Bank', 'Bank of Baroda', 'South Indian Bank', 'Federal Bank'];
+const BANK_NAMES = ['SBI', 'PNB', 'HDFC', 'ICICI', 'Axis', 'Kotak', 'Canara', 'BoB', 'SIB', 'Federal'];
 const PLUS_STYLE = 'font-size:20px;font-weight:700;line-height:1;width:34px;height:35px;padding:0;flex:none';
 const logoOf = id => BANK_LOGOS.find(([name]) => name.test(accName(id)))?.[1] || '';
 const upgrade = d => { d.lang = 'en'; d.debts = d.debts || []; d.repeats = d.repeats || [];d.tx.forEach(x => { if (x.mode === 'online') x.mode = 'bank1'; }); return d; };
