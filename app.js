@@ -454,16 +454,6 @@ function render() {
       el('small', {}, ...(logoOf(mode) ? [el('img', { className: 'logo', src: logoOf(mode), alt: '' }), ' '] : []), name + ' · ' + t('balance')),
       el('strong', { textContent: money(balanceOf(mode)) }),
       openingField(mode),
-      ...(balanceOf(mode) ? [el('button', { type: 'button', className: 'reconcile', textContent: 'Match bank balance', onclick: () => {
-        const have = balanceOf(mode), ans = prompt('Real balance in ' + name + ' (Nidhi shows ' + money(have) + ')');
-        if (ans === null || ans.trim() === '') return;
-        const real = Number(ans);
-        if (!(real >= 0)) return alert('Enter the balance as a number');
-        const diff = Math.round((real - have) * 100) / 100;
-        if (!diff) return alert('Already matches');
-        data.tx.push({ type: diff > 0 ? 'inc' : 'exp', amount: Math.abs(diff), cat: 'other', mode, who: '', work: '', note: 'Bank adjustment', date: today() });
-        commit();
-      } })] : []),
       el('small', { textContent: monthName(month, 'long') }),
       el('div', { className: 'flows' }, ...['inc', 'exp'].map(k => el('div', {}, el('small', { textContent: t(k === 'inc' ? 'income' : 'expense') }), el('b', { textContent: money(sum(now, k)) })))));
     card.dataset.art = logoOf(mode) || (mode === 'cash' ? 'cash' : 'other');
