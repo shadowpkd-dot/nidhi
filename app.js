@@ -635,4 +635,10 @@ $('#import').onchange =async e => {
 $('#entry').elements.date.value = $('#debt').elements.date.value = today();
 fillCats();
 render();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // when a new version takes over, reload once so the new files show straight away
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then(reg => reg.update()).catch(() => {});
+}
