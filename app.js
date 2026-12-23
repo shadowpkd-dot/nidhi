@@ -466,6 +466,7 @@ function render() {
     const [y, m] = g.by.split('-').map(Number), now = today();
     const months = g.by ? Math.max(1, (y - now.slice(0, 4)) * 12 + (m - now.slice(5, 7)) + 1) : 0;
     const info = money(g.saved) + ' / ' + money(g.cost) + (months && rest && !g.done ? ' · ' + money(Math.ceil(rest / months)) + ' / ' + t('permonth') : '');
+    const plusStyle = 'font-size:20px;font-weight:700;line-height:1;width:34px;height:35px;padding:0;flex:none';
     const remove = el('button', { textContent: '✕', onclick: () => { if (confirm(t('del'))) { data.goals.splice(data.goals.indexOf(g), 1); commit(); } } });
     const card = el('div', { className: 'card' },
       el('div', { className: 'row' }, el('span', {}, el('h2', { textContent: g.name }), el('small', { textContent: info })), remove),
@@ -473,7 +474,7 @@ function render() {
     if (g.done) card.append(el('b', { className: 'good', textContent: t('done') }));
     else if (rest) {
       const input = el('input', { type: 'number', inputMode: 'decimal', min: '1', placeholder: t('amount') });
-      card.append(el('div', { className: 'row' }, input, el('button', { textContent: t('put'), onclick: () => {
+      card.append(el('div', { className: 'row' }, input, el('button', { textContent: '+', ariaLabel: t('put'), title: t('put'), style: plusStyle, onclick: () => {
         const v = Math.min(Number(input.value), rest);
         if (!(v > 0)) return;
         if (v > available()) return alert(t('short'));
