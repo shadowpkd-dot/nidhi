@@ -341,6 +341,44 @@ function listEditor(kind, title) {
   return [el('h2', { textContent: title }), ...rows, el('div', { className: 'row' }, fresh, el('button', { type: 'button', textContent: t('add'), onclick: add }))];
 }
 
+// bills like electricity and water change each time: expect the average of the last 3 payments
+function billEstimate(r) {
+  const paid = data.tx.filter(x => x.rid === r.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).map(x => x.amount);
+  const list = paid.length ? paid : [r.amount], varies = new Set(list).size > 1;
+  return { varies, amount: varies ? Math.round(list.reduce((a, v) => a + v, 0) / list.length) : list[0] };
+}
+
+// expenses expected in the next 30 days: unpaid repeating bills and dues to pay
+function renderUpcoming(monthNo) {
+  const now = today(), end = new Date(Date.parse(now) + 30 * 86400000).toISOString().slice(0, 10);
+  const coming = [];
+  data.repeats.forEach(r => {
+    const every = r.every || 1;
+    // start at the cycle that is running now, or the first one if it has not begun
+    let m = shift(r.from, Math.max(0, Math.floor((monthNo(now.slice(0, 7)) - monthNo(r.from)) / every)) * every);
+    for (; m <= end.slice(0, 7); m = shift(m, every)) {
+      const days = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).getUTCDate();
+      const date = m + '-' + String(Math.min(r.dom, days)).padStart(2, '0');
+      if (date > end || data.tx.some(x => x.rid === r.id && x.date.slice(0, 7) >= m)) continue;
+      coming.push({ date, ...billEstimate(r), name:catName('exp', r.cat) + (r.note ? ' · ' + r.note : '') });
+    }
+  });
+  data.debts.filter(x => x.kind === 'give' && !x.done && x.due && x.due <= end)
+    .forEach(x => coming.push({ date: x.due, amount: x.amount, name: x.name + (x.note ? ' · ' + x.note : '') }));
+  coming.sort((a, b) => a.date.localeCompare(b.date));
+
+  const title = el('h2', { textContent: 'Upcoming expenses (30 days)' });
+  if (!coming.length) return $('#upcoming').replaceChildren(title, el('small', { textContent: 'Nothing coming up. Add a repeating expense, or a “To pay” entry with a due date in Dues.' }));
+  const total = coming.reduce((a, x) => a + x.amount, 0);
+  const rest = openingTotal() + sum(data.tx, 'inc') - sum(data.tx, 'exp') - total;
+  $('#upcoming').replaceChildren(title,
+    ...coming.map(x => el('div', { className: 'row' },
+      el('span', {}, x.name, el('small', { className: x.date < now ? 'bad' : '', textContent: x.date.split('-').reverse().join('-') + (x.date < now ? ' · Overdue' : x.date === now ? ' · Today' : '') })),
+      el('b', { className: 'bad', textContent: (x.varies ? '≈ ' : '') + money(x.amount) }))),
+    el('div', { className: 'row' }, el('span', { textContent: 'Total coming' }), el('b', { className: 'bad', textContent: money(total) })),
+    el('div', { className: 'row' }, el('span', { textContent: rest < 0 ? 'Short of money by' : 'Balance after paying these' }), el('b', { className: rest < 0 ? 'bad' : 'good', textContent: money(Math.abs(rest)) })));
+}
+
 function render() {
   document.documentElement.lang = data.lang;
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
@@ -476,17 +514,23 @@ function render() {
     $('#remind').hidden = !pending.length;
   $('#remind').replaceChildren(el('h2', { textContent: t('remind') }), ...pending.map(r => {
     const due = dueMonth(r), dom = Math.min(r.dom, new Date(Date.UTC(Number(due.slice(0, 4)), Number(due.slice(5)), 0)).getUTCDate()), late = due < nowMonth || dom <= Number(today().slice(8));
+    // filled with the expected amount; type the figure on the bill before pressing Paid
+    const actual = el('input', { type: 'number', inputMode: 'decimal', min: '0.01', step: '0.01', value: billEstimate(r).amount, ariaLabel: t('amount'), title: t('amount'), style: 'width:90px;flex:none' });
     const paid = el('button', { type: 'button', textContent: t('paid'), onclick: () => {
-      data.tx.push({ type: 'exp', amount: r.amount, cat: r.cat, mode: r.mode, who: r.who, work: '', note: r.note, date: today(), rid: r.id });
+      const amount = Number(actual.value);
+      if (!(amount > 0)) return actual.focus();
+      data.tx.push({ type: 'exp', amount,cat: r.cat, mode: r.mode, who: r.who, work: '', note: r.note, date: today(), rid: r.id });
       commit();
     } });
     const stop = el('button', { type: 'button', textContent: '✕', onclick: () => { if (confirm(t('stoprepeat'))) { data.repeats.splice(data.repeats.indexOf(r), 1); commit(); } } });
     return el('div', { className: 'row' },
       el('span', {}, catName('exp', r.cat) + (r.note ? ' · ' + r.note : ''), el('small', { className: late ? 'bad' : '', textContent: dom + ' ' + monthName(due, 'short') + ' ' + due.slice(0, 4) + (r.mode ? ' · ' + accName(r.mode) : '') + (r.who ? ' · ' + whoName(r.who) : '') })),
-      el('b', { className: 'bad', textContent: money(r.amount) }), paid, stop);
+      actual, paid, stop);
   }));
 
-  const owed = kind => data.debts.filter(x => x.kind === kind && !x.done).reduce((a, x) => a + x.amount, 0);
+  renderUpcoming(monthNo);
+
+  const owed = kind =>data.debts.filter(x => x.kind === kind && !x.done).reduce((a, x) => a + x.amount, 0);
   $('#dsum').replaceChildren(...[['get', 'toget', 'good'], ['give', 'togive', 'bad']].map(([kind, label, cls]) =>
     el('div', { className: 'row' }, el('span', { textContent: t(label) }), el('b', { className: cls, textContent: money(owed(kind)) }))));
   $('#dlist').className = 'card';
