@@ -594,7 +594,7 @@ function parseBill(text, todayIso) {
   const upi = text.match(/payment\s+of\s*(?:rs\.?|[^\sa-z0-9])\s*(\d[\d,]*(?:\.\d{1,2})?)\s+(?:completed|successful)/i);
   let amount = upi ? Number(upi[1].replace(/,/g, '')) : 0;
   // GPay also shows the amount alone in large figures above "Completed" (the only place on received money)
-  const isUpi = /\bUPI\b|google\s*pay/i.test(text);
+  const isUpi = /\bUPI\b|google\s*pay|paid to|banking name/i.test(text);
   if (!amount && isUpi) {
     const end = lines.findIndex(l => /completed|\b20\d\d\b/i.test(l));
     const big = lines.slice(0, Math.max(0, end)).map(l => l.match(/^[^\w\s+]{0,2}\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)$/)?.[1]).find(Boolean);
@@ -664,7 +664,7 @@ function scanHelp(texts) {
 // the reader can slip on the card line ("Punieb National Bank 008s"), so allow for that
 const bankLine = text => text.split('\n').filter(l => /ba[nr]k\W{0,3}[a-z ]*\d{3}\w\b/i.test(l)).join(' ').replace(/\bn[aeo]t[il]on\w*\W{0,3}ba[nr]k/gi, 'Punjab National Bank');
 // money received is headed "From Name"; the "From: Name" further down every receipt has a colon
-const isReceived = text => /\bUPI\b|google\s*pay/i.test(text) && /^\W*From\s+\w/m.test(text);
+const isReceived = text => /^\W*received from\b/im.test(text) || /\bUPI\b|google\s*pay/i.test(text) && /^\W*From\s+\w/m.test(text);
 // A UPI receipt names the user's bank: pick the account of that bank.
 // Paper bills are left alone, and so is the choice when no account or more than one fits.
 function scanAccount(text) {
@@ -680,6 +680,9 @@ function scanAccount(text) {
 }
 // who it was: "From Name" on money received, "To Name" on money paid
 function receiptName(text) {
+  // the success screen has the name on the line under "Paid to" or "Received from"
+  const under = text.match(/^\W*(paid to|received from)\s*\n\s*([A-Za-z][^\n(]*)/im);
+  if (under) return ((/^paid/i.test(under[1]) ? 'To ' : 'From ') + under[2].trim()).slice(0, 60);
   if (!/\bUPI\b|google\s*pay/i.test(text)) return '';
   const head = isReceived(text) ? 'From' : 'To';
   const m = text.match(new RegExp('^\\W*' + head + '\\s+([A-Za-z][^\\n(]*)', 'm')) || text.match(new RegExp('^\\W*' + head + ':\\s*([A-Za-z][^\\n(]*)', 'm'));
@@ -724,10 +727,11 @@ async function readBig(file) {
   const wide = await redraw(file, 1000, false);
   const data = (await (await reader).recognize(wide)).data;
   const head = data.lines.find(l => /^\W*(from|to)\s+\w/i.test(l.text));
-  const done = head && data.lines.find(l => l.bbox.y0 > head.bbox.y1 && /completed/i.test(l.text));
-  if (!done) return 0;
+  let done = head && data.lines.find(l => l.bbox.y0 > head.bbox.y1 && /completed/i.test(l.text));
+  const paid = !done && data.lines.find(l => /^\W*(paid to|received from)/i.test(l.text));
+  if (!done && !paid) return 0;
   const img = await createImageBitmap(wide);
-  const top = head.bbox.y1, W = 700, H = done.bbox.y0 - top, X = 150;
+  const top = paid ? Math.max(0, paid.bbox.y0 - 300) : head.bbox.y1, W = 700, H = (paid || done).bbox.y0 - top, X = 150;
   if (H < 20) return 0;
   const src = el('canvas', { width: W, height: H }), s = src.getContext('2d', { willReadFrequently: true });
   s.drawImage(img, X, top, W, H, 0, 0, W, H);
@@ -763,13 +767,13 @@ $('#scan').onchange = async e => {
     const texts = [await readText(file, progress)];
     const found = parseBill(texts[0], today());
     let sure = false;
-    if (/\bUPI\b|google\s*pay|completed|transaction/i.test(texts[0])) {
+    if (/\bUPI\b|google\s*pay|completed|transaction|paid to|banking name/i.test(texts[0])) {
       const big = await readBig(file);
       if (big) { found.amount = big; sure = true; }
     }
     // no total, or a UPI receipt whose bank line was missed: read it again another way
     for (const [width, invert] of [[1080, false], [1000, true], [540, true]]) {
-      const upi = texts.some(x => /\bUPI\b|google\s*pay|completed|transaction/i.test(x));
+      const upi = texts.some(x => /\bUPI\b|google\s*pay|completed|transaction/i.test(x)); // the "Paid to" screen names no bank
       if (found.amount && (!upi || texts.some(x => BANK_LOGOS.some(([bank]) => bank.test(bankLine(x)))))) break;
       texts.push(await readText(await redraw(file, width, invert), progress));
       const again = parseBill(texts[texts.length - 1], today());
@@ -790,7 +794,7 @@ $('#scan').onchange = async e => {
       : 'Could not read this bill. Take the photo flat, in good light, or type it in.');
     if (!found.amount) scanHelp(texts);
     // the reader can take the rupee sign for a 2, 3 or 7 in the large figures: let the user pick
-    else if (!sure && texts.some(x => /google\s*pay|\bUPI\b|completed/i.test(x)) && /^[237][1-9]/.test(String(found.amount)) && !/payment\s+of\s*\W/i.test(texts.join('\n'))) scanChoices([Number(String(found.amount).slice(1)), found.amount]);
+    else if (!sure && texts.some(x => /google\s*pay|\bUPI\b|completed|paid to|banking name/i.test(x)) && /^[237][1-9]/.test(String(found.amount)) && !/payment\s+of\s*\W/i.test(texts.join('\n'))) scanChoices([Number(String(found.amount).slice(1)), found.amount]);
     scanAccount(texts.join('\n'));
     scanNote(texts[0]);
   } catch {
