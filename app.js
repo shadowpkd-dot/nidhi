@@ -634,6 +634,14 @@ async function readText(file, progress) {
   }).catch(e => { reader = null; throw e; });
   return (await (await reader).recognize(file)).data.text;
 }
+// the same picture at another width, or with light and dark swapped, is often read differently
+async function redraw(file, width, invert) {
+  const img = await createImageBitmap(file);
+  const c = el('canvas', { width, height: Math.round(img.height * width / img.width) }), g = c.getContext('2d');
+  if (invert) g.filter = 'grayscale(1) invert(1)';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok));
+}
 const scanSay = text => { const p = $('#scanmsg'); p.textContent = text; p.hidden = !text; };
 $('#scan').onchange = async e => {
   const file = e.target.files[0];
@@ -641,7 +649,15 @@ $('#scan').onchange = async e => {
   if (!file) return;
   scanSay('Reading the bill...');
   try {
-    const found = parseBill(await readText(file, n => scanSay('Reading the bill... ' + n + '%')), today());
+    const progress = n => scanSay('Reading the bill... ' + n + '%');
+    const found = parseBill(await readText(file, progress), today());
+    // no total: read it again another way before giving up
+    for (const [width, invert] of [[1080, false], [1000, true], [540, true]]) {
+      if (found.amount) break;
+      const again = parseBill(await readText(await redraw(file, width, invert), progress), today());
+      found.amount = again.amount;
+      found.date = found.date || again.date;
+    }
     const f = $('#entry').elements;
     if (found.amount) f.amount.value = found.amount;
     if (found.date) { f.date.value = found.date; dateButtons(); }
