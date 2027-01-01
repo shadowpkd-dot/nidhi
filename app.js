@@ -654,6 +654,17 @@ function scanHelp(texts) {
   } }))));
   p.append(el('details', {}, el('summary', { textContent: 'Show what was read' }), el('pre', { textContent: texts[0].trim() || '(nothing)' })));
 }
+// A UPI receipt names the bank that paid ("From: ... (Punjab National Bank)"): pick the account of that bank.
+// Paper bills are left alone, and so is the choice when no account or more than one fits.
+function scanAccount(text) {
+  const all = text.replace(/\S*@\S+/g, '@').replace(/\s+/g, ' '); // ids like x@okicici are not the paying bank
+  if (!/\bUPI\b|google\s*pay|payment of/i.test(all)) return;
+  const fits = part => items('acc').filter(a => !a.off && BANK_LOGOS.some(([bank]) => bank.test(a.name) && bank.test(part)));
+  let found = fits(all.match(/From:[^@]{0,120}/i)?.[0] || '');
+  if (!found.length) found = fits(all);
+  const radio = found.length === 1 && [...$('#modes').querySelectorAll('input')].find(i => i.value === found[0].id);
+  if (radio) radio.checked = true;
+}
 const scanSay = text => { const p = $('#scanmsg'); p.textContent = text; p.hidden = !text; };
 $('#scan').onchange = async e => {
   const file = e.target.files[0];
@@ -680,6 +691,7 @@ $('#scan').onchange = async e => {
       : found.date ? 'No total found. Type the amount, check the date, then press Add.'
       : 'Could not read this bill. Take the photo flat, in good light, or type it in.');
     if (!found.amount) scanHelp(texts);
+    scanAccount(texts.join('\n'));
   } catch {
     scanSay('The bill reader could not start. Type the amount in.');
   }
