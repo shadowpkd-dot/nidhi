@@ -386,3 +386,7 @@ html{overflow-y:scroll}
 :root[data-theme=light] .totalcard>.bar{background:#e7e1fb}
 :root[data-theme=light] nav{box-shadow:0 12px 30px rgba(88,56,190,.28)}
 :root[data-theme=light] body{min-height:100vh;background-attachment:fixed}
+
+#scanrow { width: 100%; }
+#scanrow[hidden], #scanmsg[hidden] { display: none; }
+#scanmsg { margin: 0; font-size: .85rem; opacity: .8; }

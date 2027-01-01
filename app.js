@@ -222,6 +222,7 @@ function stopEdit() {
   const f = $('#entry').elements;
   f.amount.value = f.note.value = '';
   f.repeat.value = '0';
+  $('#scanmsg').hidden = true;
   f.date.value = day || today();
 }
 function fillCats() {
@@ -237,6 +238,8 @@ function fillCats() {
   fill(f.work, 'work', 'work');
   fill(f.cat, type, 'cat');
   f.who.hidden = type !== 'exp';
+  $('#scanrow').hidden = type !== 'exp';
+  if (type !== 'exp') $('#scanmsg').hidden = true;
   $('#repeatrow').hidden = type !== 'exp';
   f.work.hidden = type !== 'inc';
   fillAccounts();
@@ -580,6 +583,73 @@ $('#entry').addEventListener('change', e => { if (e.target.name === 'type' || e.
 const openManage = which => { managing = managing === which ? false : which; render(); if (managing) $('#manage').scrollIntoView({ behavior: 'smooth' }); };
 $('#manage-toggle').onclick = () => openManage('cat');
 $('#acc-toggle').onclick = () => openManage('acc');
+// ---------- scan a shop bill: read the total and date from a photo, then the user checks and presses Add ----------
+// The reader (Tesseract.js) runs inside the browser; the photo is not sent anywhere.
+function parseBill(text, todayIso) {
+  const lines = text.split('\n').map(l => l.replace(/(\d)\s*([.,])\s*(?=\d)/g, '$1$2').trim()).filter(Boolean);
+  const numbers = l => (l.match(/\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g) || []).map(n => Number(n.replace(/,/g, ''))).filter(n => n > 0 && n < 10000000);
+  // the most certain wording first; "sub total" and item counts are never the bill total
+  const wanted = [/grand\s*total|net\s*(amount|payable|total)|amount\s*payable|bill\s*amount|total\s*(amount|payable)/i, /\btotal\b/i, /\b(amount|amt|cash|paid)\b/i];
+  const not = /sub\s*-?\s*total|total\s*(qty|quantity|items?|discount|savings?|gst|tax|cgst|sgst)|balance|change|tendered|you\s*saved/i;
+  let amount = 0;
+  for (const word of wanted) {
+    const hits = lines.filter(l => word.test(l) && !not.test(l)).map(l => numbers(l).pop()).filter(Boolean);
+    if (hits.length) { amount = hits[hits.length - 1]; break; }
+  }
+  // no such words: the largest figure written with paise
+  if (!amount) amount = Math.max(0, ...lines.flatMap(l => (l.match(/\d[\d,]*\.\d{2}\b/g) || []).map(n => Number(n.replace(/,/g, '')))));
+
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const iso = (y, m, d) => {
+    y = Number(y) < 100 ? 2000 + Number(y) : Number(y);
+    const t = new Date(Date.UTC(y, m - 1, d));
+    if (y < 2015 || t.getUTCMonth() !== m - 1) return '';
+    const s = t.toISOString().slice(0, 10);
+    return s <= todayIso ? s : '';
+  };
+  let date = '';
+  for (const l of lines) {
+    let m;
+    if ((m = l.match(/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/))) date = iso(m[1], Number(m[2]), Number(m[3]));
+    if (!date && (m = l.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d\d|\d\d)\b/))) date = iso(m[3], Number(m[2]), Number(m[1]));
+    if (!date && (m = l.match(/\b(\d{1,2})[-\s]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-\s,]*(20\d\d|\d\d)\b/i))) date = iso(m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, Number(m[1]));
+    if (date) break;
+  }
+  return { amount, date };
+}
+
+const loadScript = src => new Promise((ok, no) => {
+  const s = el('script', { src, onload: ok, onerror: () => { s.remove(); no(new Error('missing')); } });
+  document.head.append(s);
+});
+let reader = null;
+async function readText(file, progress) {
+  if (!window.Tesseract) await loadScript('ocr.min.js');
+  reader = reader || window.Tesseract.createWorker('eng', 1, {
+    workerPath: 'ocr-worker.min.js', corePath: 'ocr-core.wasm.js', langPath: '.', workerBlobURL: false,
+    logger: m => { if (m.status === 'recognizing text') progress(Math.round(m.progress * 100)); }
+  }).catch(e => { reader = null; throw e; });
+  return (await (await reader).recognize(file)).data.text;
+}
+const scanSay = text => { const p = $('#scanmsg'); p.textContent = text; p.hidden = !text; };
+$('#scan').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  scanSay('Reading the bill...');
+  try {
+    const found = parseBill(await readText(file, n => scanSay('Reading the bill... ' + n + '%')), today());
+    const f = $('#entry').elements;
+    if (found.amount) f.amount.value = found.amount;
+    if (found.date) { f.date.value = found.date; dateButtons(); }
+    scanSay(found.amount && found.date ? 'Check the amount and date, then press Add.'
+      : found.amount ? 'No date found. Check the amount, pick the date, then press Add.'
+      : found.date ? 'No total found. Type the amount, check the date, then press Add.'
+      : 'Could not read this bill. Take the photo flat, in good light, or type it in.');
+  } catch {
+    scanSay('The bill reader could not start. Type the amount in.');
+  }
+};
 $('#entry').onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, amount = Number(f.amount.value);
