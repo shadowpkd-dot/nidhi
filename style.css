@@ -3,7 +3,7 @@
 :root[data-theme=light] .seg input[value=exp]:not(:checked)+span{background:#fbe8f2;border-color:#efbfd8;color:#a3286a}
 :root[data-theme=light] .seg input[value=inc]:not(:checked)+span{background:#ece8fd;border-color:#cbc0f5;color:#3f27a8}
 :root[data-theme=light] .calgrid .picked:not(.earned,.spent,.both){background:#ece8fd}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,"Noto Sans Malayalam",sans-serif}
 header,main{max-width:480px;margin:0 auto;padding:12px}
