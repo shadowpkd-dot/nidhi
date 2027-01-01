@@ -81,7 +81,11 @@ const openingTotal = () => Object.values(data.opening || {}).reduce((a, v) => a 
 const available = () => openingTotal() + sum(data.tx, 'inc') - sum(data.tx, 'exp') - data.goals.reduce((a, g) => a + g.saved, 0);
 
 const COLORS = ['#5b3fd6', '#f5a43a', '#ec6f9e', '#3aa6e0', '#a95bd0', '#2fbf8f', '#e2634f', '#8b8fa8'];
-const colorOf = (type, id) => COLORS[Math.max(0, items(type).findIndex(c => c.id === id)) % COLORS.length];
+// a colour stays with its category when the list is reordered: built-in ones first, then added ones by age
+const colorOf = (type, id) => {
+  const built = DEFAULTS[type].map(c => c.id), added = items(type).map(c => c.id).filter(x => !built.includes(x)).sort();
+  return COLORS[Math.max(0, [...built, ...added].indexOf(id)) % COLORS.length];
+};
 const ICONS = {
   food: 'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 1-3 4-3 8h3v10',
   travel: 'M5 16V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10zM5 11h14M8 16v3M16 16v3',
@@ -289,11 +293,13 @@ function listEditor(kind, title) {
     const del = el('button', { type: 'button', textContent: '✕', disabled: shown.length < 2, onclick: () => { if (confirm(t('del'))) changeList(kind, list => list.find(x => x.id === i.id).off = true); } });
     const row = el('div', { className: 'row' }, input, del);
     row.dataset.id = i.id;
-    if (kind === 'acc' && shown.length > 1) {
+    row.dataset.list = kind;
+    if (shown.length > 1) {
       // drag the handle up or down to reorder; the order is saved when you let go
       const grip = el('button', { type: 'button', className: 'grip', textContent: '⠿', ariaLabel: 'Reorder', title: 'Drag to reorder',
         style: 'width:26px;flex:none;padding:0;border:0;background:none;color:inherit;opacity:.7;font-size:20px;cursor:grab;touch-action:none' });
-      const rowsOf = () => [...row.parentElement.children].filter(c => c.dataset.id);
+      // one card holds two lists, so only rows of the same list count
+      const rowsOf = () => [...row.parentElement.children].filter(c => c.dataset.list === kind);
       let startY = 0;
       grip.onpointerdown = e => {
         e.preventDefault(); grip.setPointerCapture(e.pointerId);
