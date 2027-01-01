@@ -29,7 +29,7 @@
         <g transform="translate(24 36)"><path class="drift d1" d="M0 4C3.4 2 3.4-2.5 0-4C-3.4-2.5-3.4 2 0 4Z"/></g><g transform="translate(44 50)"><path class="drift d2" d="M0 4C3.4 2 3.4-2.5 0-4C-3.4-2.5-3.4 2 0 4Z"/></g><g transform="translate(70 44)"><path class="drift d3" d="M0 4C3.4 2 3.4-2.5 0-4C-3.4-2.5-3.4 2 0 4Z"/></g><g transform="translate(30 58)"><path class="drift d4" d="M0 4C3.4 2 3.4-2.5 0-4C-3.4-2.5-3.4 2 0 4Z"/></g><g transform="translate(62 22)"><path class="drift d5" d="M0 4C3.4 2 3.4-2.5 0-4C-3.4-2.5-3.4 2 0 4Z"/></g>
         
       </svg>
-      <small data-t="savings"></small>
+      <small data-t="monthsave"></small>
       <strong id="savings"></strong>
       <hr>
       <small data-t="left"></small>
@@ -47,7 +47,7 @@
         <label><input type="radio" name="type" value="exp" checked><span data-t="expense"></span></label>
         <label><input type="radio" name="type" value="inc"><span data-t="income"></span></label>
       </div>
-      <label class="file" id="scanrow">Scan bill<input id="scan" type="file" accept="image/*" hidden></label>
+      <div id="scanrow"><label class="file">Scan bill<input id="scan" type="file" accept="image/*" capture="environment" hidden></label><label class="file">Gallery<input id="scangallery" type="file" accept="image/*" hidden></label></div>
       <p id="scanmsg" role="status" hidden></p>
       <input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required data-p="amount">
       <div class="seg" id="modes"></div>
@@ -93,7 +93,7 @@
         <path class="shape" d="M22 52c0-13 14-22 30-22 8 0 15 2 20 6l10-5-2 14c3 3 5 6 6 9h6v14h-8c-3 4-6 7-10 9v9H62v-6H46v6H34v-10c-8-5-12-14-12-24z"/>
         <path class="line" d="M43 39h18M22 52c-8 0-10-10-3-11"/><circle class="eye" cx="72" cy="50" r="3"/>
       </svg>
-      <small data-t="monthsave"></small><strong id="msave"></strong>
+      <small data-t="savings"></small><strong id="msave"></strong>
       <label><small data-t="pct"></small><input id="pct" type="number" inputmode="numeric" min="0" max="100" step="1"></label>
       <div class="row"><span data-t="allsave"></span><b id="asave" class="good"></b></div>
     <div class="card totalcard">
@@ -154,6 +154,7 @@
     </div>
     <div class="card"><button type="button" id="manage-toggle" data-t="manage"></button><button type="button" id="acc-toggle">Accounts</button></div>
     <div id="manage" hidden></div>
+    <div class="card" id="lockcard"></div>
     <div class="card">
       <h2 data-t="backup"></h2>
       <p data-t="backupnote"></p>

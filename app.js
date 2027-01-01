@@ -393,8 +393,8 @@ function render() {
   const pct = data.savePct ?? 20, setAside = amount => Math.round(amount * pct) / 100;
   const reserve = setAside(inc);
   $('#left').textContent = money(inc - reserve - exp);
-  $('#aside').textContent = t('aside') + ' ' + money(reserve) + ' (' + pct + '%)';
-  $('#msave').textContent = money(reserve);
+  $('#aside').textContent = pct + '% of this month\'s income';
+  $('#msave').textContent = money(openingTotal() + sum(data.tx, 'inc') - sum(data.tx, 'exp')); // total balance
   if (document.activeElement !== $('#pct')) $('#pct').value = pct;
   const incomeByMonth = {};
   data.tx.filter(x => x.type === 'inc').forEach(x => incomeByMonth[x.date.slice(0, 7)] = (incomeByMonth[x.date.slice(0, 7)] || 0) + x.amount);
@@ -433,7 +433,7 @@ function render() {
   const range = monthsBack(span).flatMap(inMonth), spent = sum(range, 'exp');
   const before = sum(monthsBack(span, span).flatMap(inMonth), 'exp');
   document.querySelectorAll('#period button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.span) === span));
-  $('#savings').textContent = money(openingTotal() + sum(data.tx, 'inc') - sum(data.tx, 'exp'));
+  $('#savings').textContent = money(reserve); // this month's savings
   const got = sum(range, 'inc'), kept = got - spent;
   $('#psave').textContent = t('saved') + ' ' + money(kept) + (got && kept > 0 ? ' (' + Math.round(kept / got * 100) + '%)' : '');
   $('#ptotal').replaceChildren(
@@ -731,6 +731,7 @@ $('#scan').onchange = async e => {
     scanSay('The bill reader could not start. Type the amount in.');
   }
 };
+$('#scangallery').onchange = $('#scan').onchange; // same reading for a picture already on the phone
 $('#entry').onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, amount = Number(f.amount.value);
@@ -837,3 +838,93 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js').then(reg => reg.update()).catch(() => {});
 }
+
+// ---------- app lock: a 4-digit PIN, and the phone's own fingerprint check ----------
+// It keeps others out of the screen; the entries themselves are not encrypted.
+// Kept under its own key, so backup and restore never carry the PIN to another phone.
+const LOCK_KEY = 'nidhi-lock';
+const lockRead = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY)); } catch { return null; } };
+const lockWrite = v => v ? localStorage.setItem(LOCK_KEY, JSON.stringify(v)) : localStorage.removeItem(LOCK_KEY);
+const toText = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const toBytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const random = n => crypto.getRandomValues(new Uint8Array(n));
+async function pinHash(pin, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return toText(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: toBytes(salt), iterations: 100000 }, key, 256));
+}
+const pinBox = label => el('input', { type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'off', placeholder: label, ariaLabel: label });
+
+async function fingerprintReady() {
+  return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+}
+async function addFingerprint() {
+  const made = await navigator.credentials.create({ publicKey: {
+    challenge: random(32), rp: { name: 'Nidhi' }, user: { id: random(16), name: 'Nidhi', displayName: 'Nidhi' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000
+  } });
+  return toText(made.rawId);
+}
+const askFingerprint = id => navigator.credentials.get({ publicKey: {
+  challenge: random(32), allowCredentials: [{ type: 'public-key', id: toBytes(id) }], userVerification: 'required', timeout: 60000
+} });
+
+const shut = on => document.querySelectorAll('body > header, body > main, body > nav').forEach(e => e.inert = on);
+let wrong = 0, waitUntil = 0;
+function showLock() {
+  const lock = lockRead();
+  if (!lock || $('#lock')) return;
+  const pin = pinBox('PIN'), note = el('p', { role: 'status' });
+  const open = () => { wrong = 0; $('#lock').remove(); shut(false); };
+  pin.oninput = async () => {
+    if (pin.value.length < 4) return;
+    const typed = pin.value;
+    pin.value = '';
+    if (Date.now() < waitUntil) { note.textContent = 'Wait a little, then try again.'; return; }
+    if (await pinHash(typed, lock.salt) === lock.hash) return open();
+    if (++wrong >= 5) { waitUntil = Date.now() + 30000; wrong = 0; note.textContent = 'Too many tries. Wait 30 seconds.'; }
+    else note.textContent = 'Wrong PIN';
+  };
+  const box = el('div', {}, el('img', { src: 'icon.svg', alt: '' }), el('h2', { textContent: 'Nidhi is locked' }), pin, note);
+  const finger = () => askFingerprint(lock.cred).then(open, () => { note.textContent = 'Fingerprint not read. Use the PIN.'; });
+  if (lock.cred) box.append(el('button', { type: 'button', textContent: 'Use fingerprint', onclick: finger }));
+  document.body.append(el('div', { id: 'lock' }, box));
+  shut(true);
+  if (lock.cred) finger(); else pin.focus();
+}
+
+function lockCard() {
+  const card = $('#lockcard'), lock = lockRead();
+  const note = el('p', { role: 'status' });
+  const first = pinBox(lock ? 'New PIN' : '4-digit PIN'), again = pinBox('PIN again');
+  const save = el('button', { type: 'button', textContent: lock ? 'Change PIN' : 'Turn on lock', onclick: async () => {
+    if (!/^\d{4}$/.test(first.value)) { note.textContent = 'Type 4 digits.'; return; }
+    if (first.value !== again.value) { note.textContent = 'The two PINs are not the same.'; return; }
+    const salt = toText(random(16));
+    lockWrite({ salt, hash: await pinHash(first.value, salt), cred: lock?.cred || null });
+    lockCard();
+  } });
+  card.replaceChildren(el('h2', { textContent: 'App lock' }),
+    el('p', { textContent: lock ? 'Lock is on.' : 'Ask for a PIN when Nidhi opens. If you forget the PIN, the entries on this phone cannot be opened, so save a backup first.' }),
+    first, again, save, note);
+  if (!lock) return;
+  const finger = el('button', { type: 'button', textContent: lock.cred ? 'Stop using fingerprint' : 'Use fingerprint', onclick: async () => {
+    try {
+      lockWrite({ ...lockRead(), cred: lock.cred ? null : await addFingerprint() });
+      lockCard();
+    } catch { note.textContent = 'Fingerprint was not set up.'; }
+  } });
+  finger.hidden = !lock.cred;
+  if (!lock.cred) fingerprintReady().then(ok => { finger.hidden = !ok; });
+  card.append(finger, el('button', { type: 'button', textContent: 'Turn off lock', onclick: () => {
+    if (confirm('Turn off the app lock?')) { lockWrite(null); lockCard(); }
+  } }));
+}
+// lock again after two minutes away; shorter trips (camera, file picker) stay open
+let leftAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leftAt = Date.now();
+  else if (leftAt && Date.now() - leftAt > 120000) showLock();
+});
+lockCard();
+showLock();
