@@ -390,3 +390,6 @@ html{overflow-y:scroll}
 #scanrow { width: 100%; }
 #scanrow[hidden], #scanmsg[hidden] { display: none; }
 #scanmsg { margin: 0; font-size: .85rem; opacity: .8; }
+.scanpick { display: flex; gap: 8px; margin: 8px 0; }
+.scanpick button { flex: 1; }
+#scanmsg pre { white-space: pre-wrap; max-height: 220px; overflow: auto; }

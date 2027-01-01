@@ -642,6 +642,18 @@ async function redraw(file, width, invert) {
   g.drawImage(img, 0, 0, c.width, c.height);
   return new Promise(ok => c.toBlob(ok));
 }
+// No amount: offer what the payment line may say, and show what was read.
+// The reader can take the rupee sign for a digit, so "335" offers 35 and 335 for the user to choose.
+function scanHelp(texts) {
+  const seen = texts.map(x => x.match(/payment\s+of\D{0,3}?(\d[\d,]*(?:\.\d{1,2})?)\s+(?:completed|successful)/i)?.[1].replace(/,/g, '')).filter(Boolean);
+  const choices = [...new Set(seen.flatMap(n => [n.slice(1), n]).map(Number).filter(n => n > 0))].slice(0, 4);
+  const p = $('#scanmsg');
+  if (choices.length) p.append(el('span', { className: 'scanpick' }, ...choices.map(n => el('button', { type: 'button', textContent: money(n), onclick: () => {
+    $('#entry').elements.amount.value = n;
+    scanSay('Check the amount and date, then press Add.');
+  } }))));
+  p.append(el('details', {}, el('summary', { textContent: 'Show what was read' }), el('pre', { textContent: texts[0].trim() || '(nothing)' })));
+}
 const scanSay = text => { const p = $('#scanmsg'); p.textContent = text; p.hidden = !text; };
 $('#scan').onchange = async e => {
   const file = e.target.files[0];
@@ -650,11 +662,13 @@ $('#scan').onchange = async e => {
   scanSay('Reading the bill...');
   try {
     const progress = n => scanSay('Reading the bill... ' + n + '%');
-    const found = parseBill(await readText(file, progress), today());
+    const texts = [await readText(file, progress)];
+    const found = parseBill(texts[0], today());
     // no total: read it again another way before giving up
     for (const [width, invert] of [[1080, false], [1000, true], [540, true]]) {
       if (found.amount) break;
-      const again = parseBill(await readText(await redraw(file, width, invert), progress), today());
+      texts.push(await readText(await redraw(file, width, invert), progress));
+      const again = parseBill(texts[texts.length - 1], today());
       found.amount = again.amount;
       found.date = found.date || again.date;
     }
@@ -665,6 +679,7 @@ $('#scan').onchange = async e => {
       : found.amount ? 'No date found. Check the amount, pick the date, then press Add.'
       : found.date ? 'No total found. Type the amount, check the date, then press Add.'
       : 'Could not read this bill. Take the photo flat, in good light, or type it in.');
+    if (!found.amount) scanHelp(texts);
   } catch {
     scanSay('The bill reader could not start. Type the amount in.');
   }
