@@ -238,8 +238,6 @@ function fillCats() {
   fill(f.work, 'work', 'work');
   fill(f.cat, type, 'cat');
   f.who.hidden = type !== 'exp';
-  $('#scanrow').hidden = type !== 'exp';
-  if (type !== 'exp') $('#scanmsg').hidden = true;
   $('#repeatrow').hidden = type !== 'exp';
   f.work.hidden = type !== 'inc';
   fillAccounts();
@@ -595,6 +593,13 @@ function parseBill(text, todayIso) {
   // A symbol is required: a rupee sign misread as a digit would give a wrong amount, so that is left blank.
   const upi = text.match(/payment\s+of\s*(?:rs\.?|[^\sa-z0-9])\s*(\d[\d,]*(?:\.\d{1,2})?)\s+(?:completed|successful)/i);
   let amount = upi ? Number(upi[1].replace(/,/g, '')) : 0;
+  // GPay also shows the amount alone in large figures above "Completed" (the only place on received money)
+  const isUpi = /\bUPI\b|google\s*pay/i.test(text);
+  if (!amount && isUpi) {
+    const end = lines.findIndex(l => /completed|\b20\d\d\b/i.test(l));
+    const big = lines.slice(0, Math.max(0, end)).map(l => l.match(/^[^\w\s+]{0,2}\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)$/)?.[1]).find(Boolean);
+    if (big) amount = Number(big.replace(/,/g, ''));
+  }
   for (const word of amount ? [] : wanted) {
     const hits = lines.filter(l => word.test(l) && !not.test(l)).map(l => numbers(l).pop()).filter(Boolean);
     if (hits.length) { amount = hits[hits.length - 1]; break; }
@@ -642,28 +647,49 @@ async function redraw(file, width, invert) {
   g.drawImage(img, 0, 0, c.width, c.height);
   return new Promise(ok => c.toBlob(ok));
 }
+// amount buttons under the scan message
+function scanChoices(choices) {
+  const choose = n => () => { $('#entry').elements.amount.value = n; scanSay('Check the amount and date, then press Add.'); };
+  if (choices.length) $('#scanmsg').append(el('span', { className: 'scanpick' }, ...choices.map(n => el('button', { type: 'button', textContent: money(n), onclick: choose(n) }))));
+}
 // No amount: offer what the payment line may say, and show what was read.
 // The reader can take the rupee sign for a digit, so "335" offers 35 and 335 for the user to choose.
 function scanHelp(texts) {
   const seen = texts.map(x => x.match(/payment\s+of\D{0,3}?(\d[\d,]*(?:\.\d{1,2})?)\s+(?:completed|successful)/i)?.[1].replace(/,/g, '')).filter(Boolean);
   const choices = [...new Set(seen.flatMap(n => [n.slice(1), n]).map(Number).filter(n => n > 0))].slice(0, 4);
-  const p = $('#scanmsg');
-  if (choices.length) p.append(el('span', { className: 'scanpick' }, ...choices.map(n => el('button', { type: 'button', textContent: money(n), onclick: () => {
-    $('#entry').elements.amount.value = n;
-    scanSay('Check the amount and date, then press Add.');
-  } }))));
-  p.append(el('details', {}, el('summary', { textContent: 'Show what was read' }), el('pre', { textContent: texts[0].trim() || '(nothing)' })));
+  scanChoices(choices);
+  $('#scanmsg').append(el('details', {}, el('summary', { textContent: 'Show what was read' }), el('pre', { textContent: texts[0].trim() || '(nothing)' })));
 }
-// A UPI receipt names the bank that paid ("From: ... (Punjab National Bank)"): pick the account of that bank.
+// the card line of a UPI receipt: a bank name and the last four digits of the account
+const bankLine = text => text.split('\n').find(l => /bank[a-z ]*\s\d{4}\b/i.test(l)) || '';
+// money received is headed "From Name"; the "From: Name" further down every receipt has a colon
+const isReceived = text => /\bUPI\b|google\s*pay/i.test(text) && /^\W*From\s+\w/m.test(text);
+// A UPI receipt names the user's bank: pick the account of that bank.
 // Paper bills are left alone, and so is the choice when no account or more than one fits.
 function scanAccount(text) {
-  const all = text.replace(/\S*@\S+/g, '@').replace(/\s+/g, ' '); // ids like x@okicici are not the paying bank
+  const all = text.replace(/\S*@\S+/g, '@').replace(/\s+/g, ' '); // ids like x@okicici are not the user's bank
   if (!/\bUPI\b|google\s*pay|payment of/i.test(all)) return;
   const fits = part => items('acc').filter(a => !a.off && BANK_LOGOS.some(([bank]) => bank.test(a.name) && bank.test(part)));
-  let found = fits(all.match(/From:[^@]{0,120}/i)?.[0] || '');
-  if (!found.length) found = fits(all);
+  // "Punjab National Bank 0085" is the user's own account; on received money "From:" is the other person's
+  let found = fits(bankLine(text));
+  if (!found.length && !isReceived(text)) found = fits(all.match(/From:[^@]{0,120}/i)?.[0] || '');
+  if (!found.length && !isReceived(text)) found = fits(all);
   const radio = found.length === 1 && [...$('#modes').querySelectorAll('input')].find(i => i.value === found[0].id);
   if (radio) radio.checked = true;
+}
+// who it was: "From Name" on money received, "To Name" on money paid
+function receiptName(text) {
+  if (!/\bUPI\b|google\s*pay/i.test(text)) return '';
+  const head = isReceived(text) ? 'From' : 'To';
+  const m = text.match(new RegExp('^\\W*' + head + '\\s+([A-Za-z][^\\n(]*)', 'm')) || text.match(new RegExp('^\\W*' + head + ':\\s*([A-Za-z][^\\n(]*)', 'm'));
+  return m ? (head + ' ' + m[1].trim()).slice(0, 60) : '';
+}
+// a note typed by the user is kept; one filled by an earlier scan is replaced
+let scannedNote = '';
+function scanNote(text) {
+  const note = $('#entry').elements.note;
+  if (note.value && note.value !== scannedNote) return;
+  note.value = scannedNote = receiptName(text);
 }
 const scanSay = text => { const p = $('#scanmsg'); p.textContent = text; p.hidden = !text; };
 $('#scan').onchange = async e => {
@@ -675,23 +701,32 @@ $('#scan').onchange = async e => {
     const progress = n => scanSay('Reading the bill... ' + n + '%');
     const texts = [await readText(file, progress)];
     const found = parseBill(texts[0], today());
-    // no total: read it again another way before giving up
+    // no total, or a UPI receipt whose bank line was missed: read it again another way
     for (const [width, invert] of [[1080, false], [1000, true], [540, true]]) {
-      if (found.amount) break;
+      const upi = /\bUPI\b|google\s*pay/i.test(texts[0]);
+      if (found.amount && (!upi || texts.some(bankLine))) break;
       texts.push(await readText(await redraw(file, width, invert), progress));
       const again = parseBill(texts[texts.length - 1], today());
-      found.amount = again.amount;
+      found.amount = found.amount || again.amount;
       found.date = found.date || again.date;
     }
-    const f = $('#entry').elements;
+    const received = texts.some(isReceived), f = $('#entry').elements;
+    if (found.amount || found.date) {
+      f.type.value = received ? 'inc' : 'exp';
+      fillCats();
+      render();
+    }
     if (found.amount) f.amount.value = found.amount;
     if (found.date) { f.date.value = found.date; dateButtons(); }
-    scanSay(found.amount && found.date ? 'Check the amount and date, then press Add.'
+    scanSay(found.amount && found.date ? (received ? 'Money received. Check Income, amount, date and account, then press Add.' : 'Check the amount and date, then press Add.')
       : found.amount ? 'No date found. Check the amount, pick the date, then press Add.'
       : found.date ? 'No total found. Type the amount, check the date, then press Add.'
       : 'Could not read this bill. Take the photo flat, in good light, or type it in.');
     if (!found.amount) scanHelp(texts);
+    // the reader can take the rupee sign for a 2, 3 or 7 in the large figures: let the user pick
+    else if (/google\s*pay|\bUPI\b/i.test(texts[0]) && /^[237]\d/.test(String(found.amount)) && !/payment\s+of\s*\W/i.test(texts.join('\n'))) scanChoices([Number(String(found.amount).slice(1)), found.amount]);
     scanAccount(texts.join('\n'));
+    scanNote(texts[0]);
   } catch {
     scanSay('The bill reader could not start. Type the amount in.');
   }
