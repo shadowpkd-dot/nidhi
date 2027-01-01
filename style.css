@@ -389,6 +389,13 @@ html{overflow-y:scroll}
 
 #scanrow { display: flex; gap: 8px; }
 #scanrow .file { flex: 1; }
+#camera { position: fixed; inset: 0; z-index: 90; background: #000; color: #fff; display: flex; flex-direction: column; }
+#camera video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+#camera p { margin: 8px; text-align: center; font-size: .9rem; }
+.camrow { display: flex; align-items: center; justify-content: space-around; padding: 12px 12px calc(20px + env(safe-area-inset-bottom)); }
+.camrow button { min-width: 84px; }
+.camrow button.shutter { min-width: 0; width: 68px; height: 68px; border-radius: 50%; background: #fff; border: 5px solid #888; }
+.camrow button.shutter:disabled { opacity: .35; }
 #scanrow[hidden], #scanmsg[hidden] { display: none; }
 #scanmsg { margin: 0; font-size: .85rem; opacity: .8; }
 .scanpick { display: flex; gap: 8px; margin: 8px 0; }

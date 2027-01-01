@@ -661,7 +661,8 @@ function scanHelp(texts) {
   $('#scanmsg').append(el('details', {}, el('summary', { textContent: 'Show what was read' }), el('pre', { textContent: texts[0].trim() || '(nothing)' })));
 }
 // the card line of a UPI receipt: a bank name and the last four digits of the account
-const bankLine = text => text.split('\n').find(l => /bank[a-z ]*\s\d{4}\b/i.test(l)) || '';
+// the reader can slip on the card line ("Punieb National Bank 008s"), so allow for that
+const bankLine = text => text.split('\n').filter(l => /ba[nr]k\W{0,3}[a-z ]*\d{3}\w\b/i.test(l)).join(' ').replace(/\bn[aeo]t[il]on\w*\W{0,3}ba[nr]k/gi, 'Punjab National Bank');
 // money received is headed "From Name"; the "From: Name" further down every receipt has a colon
 const isReceived = text => /\bUPI\b|google\s*pay/i.test(text) && /^\W*From\s+\w/m.test(text);
 // A UPI receipt names the user's bank: pick the account of that bank.
@@ -691,20 +692,85 @@ function scanNote(text) {
   if (note.value && note.value !== scannedNote) return;
   note.value = scannedNote = receiptName(text);
 }
+// Turn a tilted photo level: at the right angle the lines of text fall into the fewest rows.
+async function straighten(file) {
+  const img = await createImageBitmap(file), w = 500, h = Math.round(img.height * w / img.width);
+  const small = el('canvas', { width: w, height: h }), s = small.getContext('2d', { willReadFrequently: true });
+  s.drawImage(img, 0, 0, w, h);
+  const px = s.getImageData(0, 0, w, h).data, edges = [];
+  for (let y = 1; y < h; y++) for (let x = 0; x < w; x++) {
+    if (Math.abs(px[(y * w + x) * 4 + 1] - px[((y - 1) * w + x) * 4 + 1]) > 40) edges.push(x, y);
+  }
+  let best = 0, top = 0;
+  for (let deg = -15; deg <= 15; deg++) {
+    const sin = Math.sin(deg * Math.PI / 180), cos = Math.cos(deg * Math.PI / 180), rows = new Float64Array(h + w);
+    for (let i = 0; i < edges.length; i += 2) rows[Math.round(edges[i] * sin + edges[i + 1] * cos) + (w >> 1)]++;
+    const score = rows.reduce((a, n) => a + n * n, 0) * (deg ? 1 : 1.02); // a level picture is left alone
+    if (score > top) { top = score; best = deg; }
+  }
+  if (!best) return file;
+  const c = el('canvas', { width: img.width, height: img.height }), g = c.getContext('2d');
+  g.fillStyle = 'rgb(' + px[0] + ',' + px[1] + ',' + px[2] + ')';
+  g.fillRect(0, 0, c.width, c.height);
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(best * Math.PI / 180);
+  g.drawImage(img, -img.width / 2, -img.height / 2);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', .95));
+}
+// GPay's large figures are often skipped when the whole page is read, and the rupee sign in front of
+// them gets read as a digit. So find the tallest line between the "From/To Name" heading and
+// "Completed", drop its first shape (always the rupee sign) and read only the digits after it.
+async function readBig(file) {
+  const wide = await redraw(file, 1000, false);
+  const data = (await (await reader).recognize(wide)).data;
+  const head = data.lines.find(l => /^\W*(from|to)\s+\w/i.test(l.text));
+  const done = head && data.lines.find(l => l.bbox.y0 > head.bbox.y1 && /completed/i.test(l.text));
+  if (!done) return 0;
+  const img = await createImageBitmap(wide);
+  const top = head.bbox.y1, W = 700, H = done.bbox.y0 - top, X = 150;
+  if (H < 20) return 0;
+  const src = el('canvas', { width: W, height: H }), s = src.getContext('2d', { willReadFrequently: true });
+  s.drawImage(img, X, top, W, H, 0, 0, W, H);
+  const px = s.getImageData(0, 0, W, H).data, lum = i => px[i * 4] * .3 + px[i * 4 + 1] * .6 + px[i * 4 + 2] * .1;
+  const back = [...Array(W).keys()].map(i => lum(i * Math.floor(W * H / W))).sort((a, b) => a - b)[W >> 1];
+  const ink = (x, y) => Math.abs(lum(y * W + x) - back) > 70;
+  // runs of rows (or columns) that have ink in them
+  const runs = (n, has) => { const out = []; for (let i = 0, from = -1; i <= n; i++) { if (i < n && has(i)) { if (from < 0) from = i; } else if (from >= 0) { out.push([from, i]); from = -1; } } return out; };
+  const [y0, y1] = runs(H, y => { for (let x = 0; x < W; x++) if (ink(x, y)) return true; return false; }).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] || [0, 0];
+  if (y1 - y0 < 30) return 0;
+  const cols = runs(W, x => { for (let y = y0; y < y1; y++) if (ink(x, y)) return true; return false; }).filter(c => c[1] - c[0] > 3);
+  if (cols.length < 2) return 0;
+  const from = cols[1][0] - 4, to = cols[cols.length - 1][1] + 4, h = y1 - y0, found = [];
+  for (const height of [60, 90]) {
+    const k = height / h, c = el('canvas', { width: Math.round((to - from) * k) + 60, height: height + 60 }), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.filter = back < 128 ? 'grayscale(1) invert(1) contrast(1.8)' : 'grayscale(1) contrast(1.8)';
+    g.drawImage(src, from, y0, to - from, h, 30, 30, (to - from) * k, height);
+    const text = (await (await reader).recognize(await new Promise(ok => c.toBlob(ok)))).data.text.trim().replace(/\s+/g, '');
+    if (/^(\d{1,3}(,\d{2,3})+|\d{1,7})(\.\d\d)?$/.test(text)) found.push(Number(text.replace(/,/g, '')));
+  }
+  return found.length && found.every(n => n === found[0]) ? found[0] : 0;
+}
 const scanSay = text => { const p = $('#scanmsg'); p.textContent = text; p.hidden = !text; };
 $('#scan').onchange = async e => {
-  const file = e.target.files[0];
+  const picked = e.target.files[0];
   e.target.value = '';
-  if (!file) return;
+  if (!picked) return;
   scanSay('Reading the bill...');
   try {
+    const file = await straighten(picked);
     const progress = n => scanSay('Reading the bill... ' + n + '%');
     const texts = [await readText(file, progress)];
     const found = parseBill(texts[0], today());
+    let sure = false;
+    if (/\bUPI\b|google\s*pay|completed|transaction/i.test(texts[0])) {
+      const big = await readBig(file);
+      if (big) { found.amount = big; sure = true; }
+    }
     // no total, or a UPI receipt whose bank line was missed: read it again another way
     for (const [width, invert] of [[1080, false], [1000, true], [540, true]]) {
-      const upi = /\bUPI\b|google\s*pay/i.test(texts[0]);
-      if (found.amount && (!upi || texts.some(bankLine))) break;
+      const upi = texts.some(x => /\bUPI\b|google\s*pay|completed|transaction/i.test(x));
+      if (found.amount && (!upi || texts.some(x => BANK_LOGOS.some(([bank]) => bank.test(bankLine(x)))))) break;
       texts.push(await readText(await redraw(file, width, invert), progress));
       const again = parseBill(texts[texts.length - 1], today());
       found.amount = found.amount || again.amount;
@@ -724,14 +790,49 @@ $('#scan').onchange = async e => {
       : 'Could not read this bill. Take the photo flat, in good light, or type it in.');
     if (!found.amount) scanHelp(texts);
     // the reader can take the rupee sign for a 2, 3 or 7 in the large figures: let the user pick
-    else if (/google\s*pay|\bUPI\b/i.test(texts[0]) && /^[237]\d/.test(String(found.amount)) && !/payment\s+of\s*\W/i.test(texts.join('\n'))) scanChoices([Number(String(found.amount).slice(1)), found.amount]);
+    else if (!sure && texts.some(x => /google\s*pay|\bUPI\b|completed/i.test(x)) && /^[237][1-9]/.test(String(found.amount)) && !/payment\s+of\s*\W/i.test(texts.join('\n'))) scanChoices([Number(String(found.amount).slice(1)), found.amount]);
     scanAccount(texts.join('\n'));
     scanNote(texts[0]);
   } catch {
     scanSay('The bill reader could not start. Type the amount in.');
   }
 };
-$('#scangallery').onchange = $('#scan').onchange; // same reading for a picture already on the phone
+// Scan bill opens a camera inside the app, with Gallery on the same screen
+function openCamera() {
+  let stream = null, closed = false;
+  const video = el('video', { muted: true, playsInline: true, autoplay: true });
+  const note = el('p', { role: 'status', textContent: 'Starting the camera...' });
+  const close = () => {
+    closed = true;
+    stream?.getTracks().forEach(track => track.stop());
+    $('#camera')?.remove();
+  };
+  const shot = el('button', { type: 'button', className: 'shutter', ariaLabel: 'Take photo', disabled: true, onclick: () => {
+    const c = el('canvas', { width: video.videoWidth, height: video.videoHeight });
+    c.getContext('2d').drawImage(video, 0, 0);
+    c.toBlob(blob => {
+      close();
+      $('#scan').onchange({ target: { files: [blob], value: '' } });
+    }, 'image/jpeg', .92);
+  } });
+  document.body.append(el('div', { id: 'camera' }, video, note, el('div', { className: 'camrow' },
+    el('button', { type: 'button', textContent: 'Gallery', onclick: () => { close(); $('#scan').click(); } }),
+    shot,
+    el('button', { type: 'button', textContent: 'Close', onclick: close }))));
+  const failed = () => { note.textContent = 'Camera is not available. Allow it, or use Gallery.'; };
+  if (!navigator.mediaDevices?.getUserMedia) return failed();
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1440 } } }).then(s => {
+    stream = s;
+    if (closed) return close();
+    video.srcObject = s;
+    video.onloadedmetadata = () => { note.textContent = 'Keep the bill flat and fill the screen'; shot.disabled = false; };
+  }, failed);
+}
+$('#scanrow label').onclick = e => {
+  if (e.target === $('#scan')) return; // Gallery opens the file chooser itself
+  e.preventDefault();
+  openCamera();
+};
 $('#entry').onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, amount = Number(f.amount.value);
