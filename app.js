@@ -591,8 +591,11 @@ function parseBill(text, todayIso) {
   // the most certain wording first; "sub total" and item counts are never the bill total
   const wanted = [/grand\s*total|net\s*(amount|payable|total)|amount\s*payable|bill\s*amount|total\s*(amount|payable)/i, /\btotal\b/i, /\b(amount|amt|cash|paid)\b/i];
   const not = /sub\s*-?\s*total|total\s*(qty|quantity|items?|discount|savings?|gst|tax|cgst|sgst)|balance|change|tendered|you\s*saved/i;
-  let amount = 0;
-  for (const word of wanted) {
+  // UPI receipts (GPay): "Payment of X35 completed", where the reader turns the rupee sign into some other symbol.
+  // A symbol is required: a rupee sign misread as a digit would give a wrong amount, so that is left blank.
+  const upi = text.match(/payment\s+of\s*(?:rs\.?|[^\sa-z0-9])\s*(\d[\d,]*(?:\.\d{1,2})?)\s+(?:completed|successful)/i);
+  let amount = upi ? Number(upi[1].replace(/,/g, '')) : 0;
+  for (const word of amount ? [] : wanted) {
     const hits = lines.filter(l => word.test(l) && !not.test(l)).map(l => numbers(l).pop()).filter(Boolean);
     if (hits.length) { amount = hits[hits.length - 1]; break; }
   }
