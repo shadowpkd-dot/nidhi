@@ -807,6 +807,18 @@ $('#scan').onchange = async e => {
     scanSay('The bill reader could not start. Type the amount in.');
   }
 };
+// A photo or screenshot shared to Nidhi from another app is scanned straight away.
+// It is removed only after reading, so a reload for an app update does not lose it.
+async function scanShared() {
+  if (!new URLSearchParams(location.search).has('shared') || !window.caches) return;
+  const box = await caches.open('shared-bill'), hit = await box.match('bill');
+  if (hit) {
+    $('#scanrow').scrollIntoView({ block: 'center' });
+    await $('#scan').onchange({ target: { files: [await hit.blob()], value: '' } });
+    await box.delete('bill');
+  }
+  history.replaceState(null, '', location.pathname);
+}
 // Scan bill opens a camera inside the app, with Gallery on the same screen
 function openCamera() {
   let stream = null, closed = false;
@@ -1039,3 +1051,4 @@ document.addEventListener('visibilitychange', () => {
 });
 lockCard();
 showLock();
+scanShared();
